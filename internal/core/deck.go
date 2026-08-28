@@ -43,3 +43,10 @@ func (d *Deck) Draw() (Card, bool) {
 func (d *Deck) Remaining() int {
 	return len(d.cards)
 }
+
+// NewDeckOf builds a deck from an explicit ordered slice of cards, drawn
+// from the end (last element drawn first). Intended for deterministic
+// tests that need to force a specific sequence of draws.
+func NewDeckOf(cards []Card) *Deck {
+	return &Deck{cards: cards}
+}
