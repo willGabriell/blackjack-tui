@@ -1,11 +1,10 @@
 package app
 
 import (
-	"fmt"
-
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/willGabriell/blackjack-tui/internal/core"
+	"github.com/willGabriell/blackjack-tui/internal/ui"
 )
 
 // updateRoundOver handles input on the result screen: Enter starts a new
@@ -29,10 +28,13 @@ func (m Model) updateRoundOver(msg tea.Msg) (tea.Model, tea.Cmd) {
 // viewRoundOver shows both hands in full, no concealment, plus the
 // outcome in plain words.
 func (m Model) viewRoundOver() string {
-	return fmt.Sprintf(
-		"Dealer: %s  (%d)\nYou:    %s  (%d)\n\n%s\n\nPress Enter to play again, Q to return to menu\n",
-		handString(m.dealer), m.dealer.Value(),
-		handString(m.player), m.player.Value(),
-		outcomeText(m.outcome),
-	)
+	return ui.RenderTable(ui.TableState{
+		PlayerHand:     m.player.Cards,
+		DealerHand:     m.dealer.Cards,
+		DealerRevealed: len(m.dealer.Cards),
+		PlayerTotal:    m.player.Value(),
+		DealerTotal:    m.dealer.Value(),
+		Message:        outcomeText(m.outcome),
+		HelpText:       "[Enter] play again  [Q] menu",
+	})
 }

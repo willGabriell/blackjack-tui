@@ -4,6 +4,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/willGabriell/blackjack-tui/internal/core"
+	"github.com/willGabriell/blackjack-tui/internal/ui"
 )
 
 // updateBetting handles input on the betting screen. This sprint has no
@@ -40,5 +41,9 @@ func (m Model) updateBetting(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // viewBetting renders the betting placeholder screen.
 func (m Model) viewBetting() string {
-	return "Betting\n\nPress Enter to deal, Q to return to menu\n"
+	return ui.RenderMessageFrame(
+		"Place your bet",
+		"Betting is not implemented yet, press Enter to deal a round.",
+		"[Enter] deal  [Q] quit",
+	)
 }

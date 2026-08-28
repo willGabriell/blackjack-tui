@@ -4,6 +4,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/willGabriell/blackjack-tui/internal/core"
+	"github.com/willGabriell/blackjack-tui/internal/ui"
 )
 
 // updateDealerTurn resolves the dealer's play synchronously: this sprint
@@ -30,5 +31,13 @@ func (m Model) updateDealerTurn(msg tea.Msg) (tea.Model, tea.Cmd) {
 // resolves the instant it is entered, but it is implemented anyway in
 // case a render happens to land on this phase for a single frame.
 func (m Model) viewDealerTurn() string {
-	return "Dealer is playing...\n"
+	return ui.RenderTable(ui.TableState{
+		PlayerHand:     m.player.Cards,
+		DealerHand:     m.dealer.Cards,
+		DealerRevealed: len(m.dealer.Cards),
+		PlayerTotal:    m.player.Value(),
+		DealerTotal:    m.dealer.Value(),
+		Message:        "Dealer is playing...",
+		HelpText:       "",
+	})
 }

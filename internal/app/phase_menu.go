@@ -1,6 +1,10 @@
 package app
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/willGabriell/blackjack-tui/internal/ui"
+)
 
 // updateMenu handles input on the menu screen: Enter starts a game, Q quits.
 func (m Model) updateMenu(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -19,5 +23,5 @@ func (m Model) updateMenu(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // viewMenu renders the menu screen.
 func (m Model) viewMenu() string {
-	return "Blackjack\n\nPress Enter to start, Q to quit\n"
+	return ui.RenderMenu("[Enter] start  [Q] quit")
 }
