@@ -1,0 +1,9 @@
+.specs
+
+# Go
+*.exe
+*.exe~
+*.test
+*.out
+/bin/
+/dist/
