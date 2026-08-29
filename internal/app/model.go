@@ -9,7 +9,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/willGabriell/blackjack-tui/internal/core"
-	"github.com/willGabriell/blackjack-tui/internal/ui"
 )
 
 // Model is the top level Bubble Tea model for the game.
@@ -99,8 +98,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// View renders the current phase, framed in a rounded border and centered
-// in the terminal window.
+// View renders the current phase, centered in the terminal window. Each
+// phase's content already comes framed (border and padding) from its own
+// ui.Render* call, so this only positions it, it does not frame it again.
 func (m Model) View() string {
 	var content string
 	switch m.phase {
@@ -120,7 +120,5 @@ func (m Model) View() string {
 		return ""
 	}
 
-	framed := ui.FrameStyle.Render(content)
-	return lipgloss.Place(m.termWidth, m.termHeight, lipgloss.Center, lipgloss.Center, framed,
-		lipgloss.WithWhitespaceBackground(ui.ColorFelt))
+	return lipgloss.Place(m.termWidth, m.termHeight, lipgloss.Center, lipgloss.Center, content)
 }

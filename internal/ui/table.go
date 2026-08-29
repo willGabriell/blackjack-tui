@@ -36,6 +36,13 @@ func RenderHand(cards []core.Card, revealed int) string {
 		revealed = len(cards)
 	}
 
+	// An empty hand still reserves a card's height, so the row a hand's
+	// first card lands in does not jump the frame's height the instant it
+	// is dealt.
+	if len(cards) == 0 {
+		return strings.Repeat("\n", cardHeight-1)
+	}
+
 	faces := make([]string, len(cards))
 	for i, c := range cards {
 		if i < revealed {
@@ -112,10 +119,18 @@ func RenderMessageFrame(title, body, help string) string {
 	return frame(content)
 }
 
+// minFrameWidth is a floor on the frame's content width, sized for a ten
+// card hand (the widest a hand realistically gets before busting). Without
+// it, the box visibly grows wider on every card dealt or hit, since each
+// one becomes the new widest line.
+// ponytail: fixed 10 card ceiling; raise it if hands routinely run longer.
+const minFrameWidth = 10 * cardWidth
+
 // frame wraps body in the shared frame style, padding every line out to
-// the width of the widest one first so shorter lines (e.g. "You: 17"
-// under a two card row) stay left-aligned to the same right edge as the
-// rest of the block, on the terminal's own background.
+// the width of the widest one, or minFrameWidth, whichever is larger, so
+// shorter lines (e.g. "You: 17" under a two card row) stay left-aligned to
+// the same right edge as the rest of the block, on the terminal's own
+// background.
 //
 // Padding is done by hand with plain spaces rather than via Style.Width():
 // body is already a composite of nested bordered boxes carrying their own
@@ -126,7 +141,7 @@ func RenderMessageFrame(title, body, help string) string {
 func frame(body string) string {
 	lines := strings.Split(body, "\n")
 
-	width := 0
+	width := minFrameWidth
 	for _, l := range lines {
 		if w := lipgloss.Width(l); w > width {
 			width = w
