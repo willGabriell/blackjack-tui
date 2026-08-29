@@ -11,6 +11,14 @@ import (
 	"github.com/willGabriell/blackjack-tui/internal/core"
 )
 
+// Betting constants: the balance every session starts with, the smallest
+// bet the table accepts, and the increment Up/Down adjusts it by.
+const (
+	startingBalance = 500
+	minBet          = 10
+	betStep         = 10
+)
+
 // Model is the top level Bubble Tea model for the game.
 type Model struct {
 	phase   Phase
@@ -19,6 +27,9 @@ type Model struct {
 	dealer  *core.Hand
 	outcome core.Outcome
 	message string // short status line shown at the bottom of the screen
+
+	balance int // chips the player has, changes once per round at RoundOver
+	bet     int // chips committed for the round in progress
 
 	// playerRevealed and dealerRevealed count how many cards of each hand
 	// have been animated into view so far, replacing the fixed constants
@@ -40,9 +51,11 @@ type Model struct {
 // NewModel builds the initial model, starting at the menu with empty hands.
 func NewModel() Model {
 	return Model{
-		phase:  PhaseMenu,
-		player: &core.Hand{},
-		dealer: &core.Hand{},
+		phase:   PhaseMenu,
+		player:  &core.Hand{},
+		dealer:  &core.Hand{},
+		balance: startingBalance,
+		bet:     minBet,
 	}
 }
 

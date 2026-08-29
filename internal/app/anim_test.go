@@ -117,6 +117,49 @@ func TestDealerSequenceStepCount(t *testing.T) {
 	}
 }
 
+func TestBuildBalanceAnimStepsZeroDeltaProducesNoSteps(t *testing.T) {
+	if steps := buildBalanceAnimSteps(500, 500); steps != nil {
+		t.Errorf("got %d steps for a zero delta, want nil (a push animates nothing)", len(steps))
+	}
+}
+
+func applyAllSteps(m *Model, steps []animStep) {
+	for _, s := range steps {
+		s.apply(m)
+	}
+}
+
+func TestBuildBalanceAnimStepsPositiveDeltaLandsOnTarget(t *testing.T) {
+	steps := buildBalanceAnimSteps(500, 530)
+	m := &Model{balance: 500}
+	applyAllSteps(m, steps)
+	if m.balance != 530 {
+		t.Errorf("balance = %d, want 530", m.balance)
+	}
+}
+
+func TestBuildBalanceAnimStepsNegativeDeltaLandsOnTarget(t *testing.T) {
+	steps := buildBalanceAnimSteps(500, 470)
+	m := &Model{balance: 500}
+	applyAllSteps(m, steps)
+	if m.balance != 470 {
+		t.Errorf("balance = %d, want 470", m.balance)
+	}
+}
+
+// TestBuildBalanceAnimStepsNonDivisibleDeltaLandsOnTarget covers a delta
+// that does not divide evenly by balanceAnimSteps: without the last step
+// absorbing the remainder, integer division would leave the displayed
+// balance a few chips short of the real value.
+func TestBuildBalanceAnimStepsNonDivisibleDeltaLandsOnTarget(t *testing.T) {
+	steps := buildBalanceAnimSteps(500, 515) // 15 does not divide evenly by 10
+	m := &Model{balance: 500}
+	applyAllSteps(m, steps)
+	if m.balance != 515 {
+		t.Errorf("balance = %d, want 515", m.balance)
+	}
+}
+
 // TestHitDuringAnimationIsIgnored is the regression test for the input
 // guard: pressing "h" while a previous animation is still running must
 // not queue up or corrupt pendingAnim.

@@ -10,6 +10,15 @@ import (
 // sequence (a single card appearing, a hole card flipping, etc).
 const cardRevealDelay = 300 * time.Millisecond
 
+// balanceAnimSteps and balanceStepDelay drive the balance counter
+// animation built by buildBalanceAnimSteps. A counting effect reads well
+// faster than a card reveal, ten steps at 40ms is 400ms total: quick but
+// visible.
+const (
+	balanceAnimSteps = 10
+	balanceStepDelay = 40 * time.Millisecond
+)
+
 // animStep is one beat of an animated sequence: a mutation to apply to the
 // model, plus how long to wait before applying it.
 type animStep struct {
@@ -79,4 +88,33 @@ func (m *Model) skipAnim() tea.Cmd {
 		return done(m)
 	}
 	return nil
+}
+
+// buildBalanceAnimSteps returns the steps that count the balance from
+// from to to, in balanceAnimSteps beats. A zero delta returns nil, there
+// is nothing to animate for a push. The last step absorbs whatever the
+// delta's integer division by balanceAnimSteps left over, so a delta that
+// does not divide evenly still lands exactly on to once every step has
+// applied.
+func buildBalanceAnimSteps(from, to int) []animStep {
+	delta := to - from
+	if delta == 0 {
+		return nil
+	}
+	steps := make([]animStep, balanceAnimSteps)
+	base := delta / balanceAnimSteps
+	remainder := delta % balanceAnimSteps
+	running := from
+	for i := 0; i < balanceAnimSteps; i++ {
+		increment := base
+		if i == balanceAnimSteps-1 {
+			increment += remainder
+		}
+		running += increment
+		value := running
+		steps[i] = animStep{delay: balanceStepDelay, apply: func(m *Model) {
+			m.balance = value
+		}}
+	}
+	return steps
 }

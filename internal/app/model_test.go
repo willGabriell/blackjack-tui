@@ -185,6 +185,105 @@ func TestNewModelWithDeckStartsAtBetting(t *testing.T) {
 	}
 }
 
+func TestBettingUpDoesNotExceedBalance(t *testing.T) {
+	m := NewModel()
+	m.phase = PhaseBetting
+	m.balance = 15 // less than bet+betStep (10+10=20)
+
+	got, _ := m.Update(key("up"))
+	if got.(Model).bet != minBet {
+		t.Fatalf("bet = %d, want unchanged %d, balance too low to raise", got.(Model).bet, minBet)
+	}
+}
+
+func TestBettingDownDoesNotGoBelowMinBet(t *testing.T) {
+	m := NewModel()
+	m.phase = PhaseBetting
+	m.bet = minBet
+
+	got, _ := m.Update(key("down"))
+	if got.(Model).bet != minBet {
+		t.Fatalf("bet = %d, want unchanged %d, already at the floor", got.(Model).bet, minBet)
+	}
+}
+
+func TestBettingUpRaisesWithinBalance(t *testing.T) {
+	m := NewModel()
+	m.phase = PhaseBetting
+
+	got, _ := m.Update(key("up"))
+	if want := minBet + betStep; got.(Model).bet != want {
+		t.Fatalf("bet = %d, want %d", got.(Model).bet, want)
+	}
+}
+
+func TestBettingEnterWithValidBetStartsDealAnimation(t *testing.T) {
+	m := NewModel()
+	m.phase = PhaseBetting
+	m.deck = core.NewDeck()
+	m.deck.Shuffle()
+
+	got, _ := m.Update(key("enter"))
+	gm := got.(Model)
+
+	if gm.phase != PhasePlayerTurn {
+		t.Fatalf("phase = %s, want %s", gm.phase, PhasePlayerTurn)
+	}
+	if len(gm.pendingAnim) != 4 {
+		t.Fatalf("pendingAnim has %d steps, want 4 (deal animation)", len(gm.pendingAnim))
+	}
+}
+
+// TestForcedBustAppliesPayoutToBalance drives a round to a forced bust and
+// checks the balance lands on exactly startingBalance-bet once the
+// balance animation finishes, wiring core.Payout through onHitResolved.
+func TestForcedBustAppliesPayoutToBalance(t *testing.T) {
+	m := NewModel()
+	m.phase = PhasePlayerTurn
+	m.bet = 50
+	m.deck = core.NewDeckOf([]core.Card{
+		{Suit: core.Clubs, Rank: core.Ten},
+	})
+	m.player = &core.Hand{Cards: []core.Card{{Rank: core.Nine}, {Rank: core.Ten}}}
+	m.dealer = &core.Hand{Cards: []core.Card{{Rank: core.Seven}, {Rank: core.Six}}}
+
+	got, _ := m.Update(key("h"))
+	gm := drainAnim(t, got.(Model)) // card reveal step
+	gm = drainAnim(t, gm)           // balance counter, started from onHitResolved
+
+	if gm.phase != PhaseRoundOver {
+		t.Fatalf("phase = %s, want %s", gm.phase, PhaseRoundOver)
+	}
+	want := startingBalance - 50
+	if gm.balance != want {
+		t.Errorf("balance = %d, want %d", gm.balance, want)
+	}
+}
+
+// TestBankruptRoundOverReturnsToMenuWithResetBalance is the bankrupt path
+// test: a balance below minBet at RoundOver sends the player to the menu
+// with the balance and bet reset instead of back to Betting.
+func TestBankruptRoundOverReturnsToMenuWithResetBalance(t *testing.T) {
+	m := NewModel()
+	m.phase = PhaseRoundOver
+	m.balance = 5 // below minBet
+	m.player = &core.Hand{Cards: []core.Card{{Rank: core.King}, {Rank: core.Nine}}}
+	m.dealer = &core.Hand{Cards: []core.Card{{Rank: core.Seven}, {Rank: core.Nine}}}
+
+	got, _ := m.Update(key("enter"))
+	gm := got.(Model)
+
+	if gm.phase != PhaseMenu {
+		t.Fatalf("phase = %s, want %s", gm.phase, PhaseMenu)
+	}
+	if gm.balance != startingBalance {
+		t.Errorf("balance = %d, want reset to %d", gm.balance, startingBalance)
+	}
+	if gm.bet != minBet {
+		t.Errorf("bet = %d, want reset to %d", gm.bet, minBet)
+	}
+}
+
 func TestCtrlCQuitsFromAnyPhase(t *testing.T) {
 	phases := []Phase{PhaseMenu, PhaseBetting, PhasePlayerTurn, PhaseDealerTurn, PhaseRoundOver}
 	for _, p := range phases {

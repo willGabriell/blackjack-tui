@@ -57,23 +57,35 @@ func (m Model) updatePlayerTurn(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // onHitResolved is the hit animation's completion callback: a bust
-// resolves the round immediately, otherwise the player stays in
-// PhasePlayerTurn waiting for the next key.
+// resolves the round immediately and kicks off the balance counter,
+// otherwise the player stays in PhasePlayerTurn waiting for the next key.
 func onHitResolved(m *Model) tea.Cmd {
 	if m.player.IsBust() {
 		m.outcome = core.ResolveRound(m.player, m.dealer)
 		m.phase = PhaseRoundOver
+		return startBalanceAnim(m)
 	}
 	return nil
 }
 
 // onDealerTurnDone is the dealer sequence's completion callback: resolve
 // the round exactly as core.ResolveRound would, just after the animation
-// instead of synchronously.
+// instead of synchronously, then animate the balance to its new value.
 func onDealerTurnDone(m *Model) tea.Cmd {
 	m.outcome = core.ResolveRound(m.player, m.dealer)
 	m.phase = PhaseRoundOver
-	return nil
+	return startBalanceAnim(m)
+}
+
+// startBalanceAnim kicks off the balance counter animation for the round
+// just resolved in m.outcome, using the same startAnim/animStep machinery
+// as every other sequence. Safe to call from inside an onAnimDone
+// callback: pendingAnim and onAnimDone are already cleared by the time
+// this callback runs, so starting a new sequence here is exactly as safe
+// as starting one from a key handler.
+func startBalanceAnim(m *Model) tea.Cmd {
+	target := m.balance + core.Payout(m.outcome, m.bet)
+	return m.startAnim(buildBalanceAnimSteps(m.balance, target), nil)
 }
 
 // viewPlayerTurn renders the player's full hand and the dealer's hand
@@ -87,6 +99,8 @@ func (m Model) viewPlayerTurn() string {
 		DealerRevealed: m.dealerRevealed,
 		PlayerTotal:    m.player.Value(),
 		DealerTotal:    0, // concealed: hole card not revealed yet
+		Balance:        m.balance,
+		Bet:            m.bet,
 		Message:        m.message,
 		HelpText:       "[H] hit  [S] stand",
 	})

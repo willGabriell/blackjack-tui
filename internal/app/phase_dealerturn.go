@@ -29,6 +29,8 @@ func (m Model) viewDealerTurn() string {
 		DealerRevealed: m.dealerRevealed,
 		PlayerTotal:    m.player.Value(),
 		DealerTotal:    dealerTotal,
+		Balance:        m.balance,
+		Bet:            m.bet,
 		Message:        "Dealer is playing...",
 		HelpText:       "",
 	})

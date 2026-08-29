@@ -19,6 +19,8 @@ type TableState struct {
 	DealerRevealed int
 	PlayerTotal    int
 	DealerTotal    int // 0 means conceal: render "?" instead of a number
+	Balance        int
+	Bet            int
 	Message        string
 	Banner         string // pre-styled outcome banner (see RenderOutcomeBanner), takes priority over Message
 	HelpText       string
@@ -78,6 +80,12 @@ func RenderTable(m TableState) string {
 		HelpStyle.Render(strings.Repeat("─", width)),
 		playerHand,
 		TotalStyle.Render(playerTotal),
+	}
+	// Bet is never legitimately 0 once a round is underway (minBet is
+	// enforced in the betting phase), so its presence rather than
+	// Balance's is what marks a state that actually has stakes to show.
+	if m.Bet != 0 {
+		rows = append(rows, RenderBalance(m.Balance)+"  "+RenderBet(m.Bet))
 	}
 	switch {
 	case m.Banner != "":
