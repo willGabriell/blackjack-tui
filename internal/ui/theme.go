@@ -15,6 +15,7 @@ var (
 	ColorAccent  = lipgloss.Color("#D4AF37") // win / blackjack highlight, gold
 	ColorMuted   = lipgloss.Color("#8A8A8A") // secondary text, help hints
 	ColorSuccess = lipgloss.Color("#3C9A5F") // player win / dealer bust, green
+	ColorFelt    = lipgloss.Color("#0B3B24") // table felt, fills terminal outside the frame
 )
 
 // Shared base styles built on the palette above, reused across theme, card
@@ -23,5 +24,8 @@ var (
 	HelpStyle  = lipgloss.NewStyle().Foreground(ColorMuted)
 	TitleStyle = lipgloss.NewStyle().Bold(true).Foreground(ColorAccent)
 	TotalStyle = lipgloss.NewStyle().Foreground(ColorFace)
-	FrameStyle = lipgloss.NewStyle().Padding(1, 3)
+	FrameStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(ColorAccent).
+			Padding(1, 3)
 )

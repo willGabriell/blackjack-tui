@@ -6,8 +6,10 @@ package app
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/willGabriell/blackjack-tui/internal/core"
+	"github.com/willGabriell/blackjack-tui/internal/ui"
 )
 
 // Model is the top level Bubble Tea model for the game.
@@ -29,6 +31,11 @@ type Model struct {
 	pendingAnim []animStep
 	animSeq     int
 	onAnimDone  func(m *Model) tea.Cmd
+
+	// termWidth and termHeight are the current terminal size, reported via
+	// tea.WindowSizeMsg. Used to center and frame the rendered content.
+	termWidth  int
+	termHeight int
 }
 
 // NewModel builds the initial model, starting at the menu with empty hands.
@@ -64,6 +71,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if km, ok := msg.(tea.KeyMsg); ok && km.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
+	if wm, ok := msg.(tea.WindowSizeMsg); ok {
+		m.termWidth = wm.Width
+		m.termHeight = wm.Height
+		return m, nil
+	}
 	if t, ok := msg.(animTickMsg); ok {
 		cmd := m.handleAnimTick(t)
 		return m, cmd
@@ -87,19 +99,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// View renders the current phase.
+// View renders the current phase, framed in a rounded border and centered
+// in the terminal window.
 func (m Model) View() string {
+	var content string
 	switch m.phase {
 	case PhaseMenu:
-		return m.viewMenu()
+		content = m.viewMenu()
 	case PhaseBetting:
-		return m.viewBetting()
+		content = m.viewBetting()
 	case PhasePlayerTurn:
-		return m.viewPlayerTurn()
+		content = m.viewPlayerTurn()
 	case PhaseDealerTurn:
-		return m.viewDealerTurn()
+		content = m.viewDealerTurn()
 	case PhaseRoundOver:
-		return m.viewRoundOver()
+		content = m.viewRoundOver()
 	}
-	return ""
+
+	if m.termWidth == 0 || m.termHeight == 0 {
+		return ""
+	}
+
+	framed := ui.FrameStyle.Render(content)
+	return lipgloss.Place(m.termWidth, m.termHeight, lipgloss.Center, lipgloss.Center, framed,
+		lipgloss.WithWhitespaceBackground(ui.ColorFelt))
 }
