@@ -12,9 +12,24 @@ func key(s string) tea.KeyMsg {
 	switch s {
 	case "enter":
 		return tea.KeyMsg{Type: tea.KeyEnter}
+	case " ":
+		return tea.KeyMsg{Type: tea.KeySpace}
 	default:
 		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
 	}
+}
+
+// drainAnim ticks a model's pending animation through to completion,
+// simulating what tea.Tick would deliver over time, and returns the final
+// model. Test helper only, used wherever a test needs the end state of an
+// animated sequence without waiting on a real timer.
+func drainAnim(t *testing.T, m Model) Model {
+	t.Helper()
+	for len(m.pendingAnim) > 0 {
+		got, _ := m.Update(animTickMsg{seq: m.animSeq})
+		m = got.(Model)
+	}
+	return m
 }
 
 func TestPhaseStringCoversEveryValue(t *testing.T) {
@@ -57,6 +72,12 @@ func TestBettingEnterDealsTwoCardsEach(t *testing.T) {
 	if gm.phase != PhasePlayerTurn {
 		t.Fatalf("phase = %s, want %s", gm.phase, PhasePlayerTurn)
 	}
+	if len(gm.pendingAnim) != 4 {
+		t.Fatalf("pendingAnim has %d steps, want 4 (deal animation)", len(gm.pendingAnim))
+	}
+
+	gm = drainAnim(t, gm)
+
 	if len(gm.player.Cards) != 2 {
 		t.Errorf("player has %d cards, want 2", len(gm.player.Cards))
 	}
@@ -77,8 +98,14 @@ func TestPlayerTurnStandMovesToRoundOver(t *testing.T) {
 	got, _ := m.Update(key("s"))
 	gm := got.(Model)
 
+	if gm.phase != PhaseDealerTurn {
+		t.Fatalf("phase = %s, want %s immediately after standing", gm.phase, PhaseDealerTurn)
+	}
+
+	gm = drainAnim(t, gm)
+
 	if gm.phase != PhaseRoundOver {
-		t.Fatalf("phase = %s, want %s (dealer must resolve synchronously on stand)", gm.phase, PhaseRoundOver)
+		t.Fatalf("phase = %s, want %s once the dealer animation finishes", gm.phase, PhaseRoundOver)
 	}
 	if len(gm.dealer.Cards) == 0 {
 		t.Error("dealer hand unexpectedly empty after resolution")
@@ -99,17 +126,14 @@ func TestPlayerTurnForcedBustLandsOnRoundOver(t *testing.T) {
 	m.player = &core.Hand{Cards: []core.Card{{Rank: core.Nine}, {Rank: core.Ten}}}
 	m.dealer = &core.Hand{Cards: []core.Card{{Rank: core.Seven}, {Rank: core.Six}}}
 
-	model := tea.Model(m)
-	var cmd tea.Cmd
+	gm := m
 	for i := 0; i < 2; i++ {
-		model, cmd = model.Update(key("h"))
-		_ = cmd
-		if model.(Model).phase == PhaseRoundOver {
+		got, _ := gm.Update(key("h"))
+		gm = drainAnim(t, got.(Model))
+		if gm.phase == PhaseRoundOver {
 			break
 		}
 	}
-
-	gm := model.(Model)
 	if gm.phase != PhaseRoundOver {
 		t.Fatalf("phase = %s, want %s after forced bust", gm.phase, PhaseRoundOver)
 	}

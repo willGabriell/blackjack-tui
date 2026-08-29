@@ -23,21 +23,49 @@ func (m Model) updateBetting(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.player = &core.Hand{}
 		m.dealer = &core.Hand{}
-		// Deal in real order: player, dealer, player, dealer.
-		for range 2 {
-			if c, ok := m.deck.Draw(); ok {
-				m.player.AddCard(c)
-			}
-			if c, ok := m.deck.Draw(); ok {
-				m.dealer.AddCard(c)
-			}
-		}
+		m.playerRevealed = 0
+		m.dealerRevealed = 0
 		m.phase = PhasePlayerTurn
+		return m, m.startAnim(m.buildDealSteps(), onDealDone)
 	case "q":
 		m.phase = PhaseMenu
 	}
 	return m, nil
 }
+
+// buildDealSteps returns the four steps of the initial deal, in real
+// dealing order: player, dealer, player, dealer. The fourth step
+// deliberately does not bump dealerRevealed, that card is the hole card
+// and stays a concealed back until the player stands.
+func (m *Model) buildDealSteps() []animStep {
+	return []animStep{
+		{delay: cardRevealDelay, apply: func(m *Model) {
+			c, _ := m.deck.Draw()
+			m.player.AddCard(c)
+			m.playerRevealed = len(m.player.Cards)
+		}},
+		{delay: cardRevealDelay, apply: func(m *Model) {
+			c, _ := m.deck.Draw()
+			m.dealer.AddCard(c)
+			m.dealerRevealed = len(m.dealer.Cards)
+		}},
+		{delay: cardRevealDelay, apply: func(m *Model) {
+			c, _ := m.deck.Draw()
+			m.player.AddCard(c)
+			m.playerRevealed = len(m.player.Cards)
+		}},
+		{delay: cardRevealDelay, apply: func(m *Model) {
+			c, _ := m.deck.Draw()
+			m.dealer.AddCard(c)
+			// hole card: stays a back, do not bump dealerRevealed
+		}},
+	}
+}
+
+// onDealDone is the deal animation's completion callback: the player
+// simply lands in an interactive PhasePlayerTurn once the four steps
+// finish, nothing else needs to happen.
+func onDealDone(m *Model) tea.Cmd { return nil }
 
 // viewBetting renders the betting placeholder screen.
 func (m Model) viewBetting() string {

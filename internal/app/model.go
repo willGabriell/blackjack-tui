@@ -18,6 +18,17 @@ type Model struct {
 	dealer  *core.Hand
 	outcome core.Outcome
 	message string // short status line shown at the bottom of the screen
+
+	// playerRevealed and dealerRevealed count how many cards of each hand
+	// have been animated into view so far, replacing the fixed constants
+	// Sprint 3 hardcoded in the view functions.
+	playerRevealed int
+	dealerRevealed int
+
+	// Animation state driving the step queue in anim.go.
+	pendingAnim []animStep
+	animSeq     int
+	onAnimDone  func(m *Model) tea.Cmd
 }
 
 // NewModel builds the initial model, starting at the menu with empty hands.
@@ -53,6 +64,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if km, ok := msg.(tea.KeyMsg); ok && km.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
+	if t, ok := msg.(animTickMsg); ok {
+		cmd := m.handleAnimTick(t)
+		return m, cmd
+	}
+	if km, ok := msg.(tea.KeyMsg); ok && km.String() == " " && len(m.pendingAnim) > 0 {
+		cmd := m.skipAnim()
+		return m, cmd
+	}
 	switch m.phase {
 	case PhaseMenu:
 		return m.updateMenu(msg)
@@ -83,25 +102,4 @@ func (m Model) View() string {
 		return m.viewRoundOver()
 	}
 	return ""
-}
-
-// outcomeText maps a core.Outcome to a short display string. Presentation
-// only, the outcome itself is always decided by core.ResolveRound.
-func outcomeText(o core.Outcome) string {
-	switch o {
-	case core.PlayerBlackjack:
-		return "Blackjack!"
-	case core.PlayerWin:
-		return "You win!"
-	case core.DealerWin:
-		return "Dealer wins"
-	case core.Push:
-		return "Push"
-	case core.PlayerBust:
-		return "Bust"
-	case core.DealerBust:
-		return "Dealer busts, you win!"
-	default:
-		return o.String()
-	}
 }

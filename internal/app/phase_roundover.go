@@ -18,6 +18,8 @@ func (m Model) updateRoundOver(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case "enter":
 		m.player = &core.Hand{}
 		m.dealer = &core.Hand{}
+		m.playerRevealed = 0
+		m.dealerRevealed = 0
 		m.phase = PhaseBetting
 	case "q":
 		m.phase = PhaseMenu
@@ -34,7 +36,7 @@ func (m Model) viewRoundOver() string {
 		DealerRevealed: len(m.dealer.Cards),
 		PlayerTotal:    m.player.Value(),
 		DealerTotal:    m.dealer.Value(),
-		Message:        outcomeText(m.outcome),
+		Banner:         ui.RenderOutcomeBanner(m.outcome),
 		HelpText:       "[Enter] play again  [Q] menu",
 	})
 }

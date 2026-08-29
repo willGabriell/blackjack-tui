@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/willGabriell/blackjack-tui/internal/core"
@@ -16,33 +18,73 @@ func (m Model) updatePlayerTurn(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	switch km.String() {
 	case "h":
-		if c, ok := m.deck.Draw(); ok {
+		if len(m.pendingAnim) > 0 {
+			return m, nil // ignore input while a previous animation is still running
+		}
+		step := animStep{delay: cardRevealDelay, apply: func(m *Model) {
+			c, _ := m.deck.Draw()
 			m.player.AddCard(c)
-		}
-		if m.player.IsBust() {
-			m.outcome = core.ResolveRound(m.player, m.dealer)
-			m.phase = PhaseRoundOver
-		}
+			m.playerRevealed = len(m.player.Cards)
+		}}
+		return m, m.startAnim([]animStep{step}, onHitResolved)
 	case "s":
-		// Dealer resolution is synchronous this sprint: delegate to the
-		// dealer phase's handler immediately instead of waiting for the
-		// next keypress, otherwise the round would appear frozen after
-		// standing.
+		if len(m.pendingAnim) > 0 {
+			return m, nil
+		}
 		m.phase = PhaseDealerTurn
-		return m.updateDealerTurn(msg)
+		steps := []animStep{
+			{delay: cardRevealDelay, apply: func(m *Model) {
+				m.dealerRevealed = len(m.dealer.Cards) // reveal the hole card, its own beat
+			}},
+		}
+		sim := core.Hand{Cards: slices.Clone(m.dealer.Cards)}
+		for core.ShouldDealerDraw(&sim) {
+			c, ok := m.deck.Draw()
+			if !ok {
+				break
+			}
+			sim.AddCard(c)
+			steps = append(steps, animStep{delay: cardRevealDelay, apply: func(card core.Card) func(m *Model) {
+				return func(m *Model) {
+					m.dealer.AddCard(card)
+					m.dealerRevealed = len(m.dealer.Cards)
+				}
+			}(c)})
+		}
+		return m, m.startAnim(steps, onDealerTurnDone)
 	}
 	return m, nil
 }
 
+// onHitResolved is the hit animation's completion callback: a bust
+// resolves the round immediately, otherwise the player stays in
+// PhasePlayerTurn waiting for the next key.
+func onHitResolved(m *Model) tea.Cmd {
+	if m.player.IsBust() {
+		m.outcome = core.ResolveRound(m.player, m.dealer)
+		m.phase = PhaseRoundOver
+	}
+	return nil
+}
+
+// onDealerTurnDone is the dealer sequence's completion callback: resolve
+// the round exactly as core.ResolveRound would, just after the animation
+// instead of synchronously.
+func onDealerTurnDone(m *Model) tea.Cmd {
+	m.outcome = core.ResolveRound(m.player, m.dealer)
+	m.phase = PhaseRoundOver
+	return nil
+}
+
 // viewPlayerTurn renders the player's full hand and the dealer's hand
-// with the hole card concealed: only the dealer's first card is shown,
-// concealment itself is handled by ui.RenderHand, this just decides how
-// many dealer cards are visible.
+// with the hole card concealed: only the cards revealed so far are shown
+// face up, concealment itself is handled by ui.RenderHand, this just
+// decides how many dealer cards are visible.
 func (m Model) viewPlayerTurn() string {
 	return ui.RenderTable(ui.TableState{
 		PlayerHand:     m.player.Cards,
 		DealerHand:     m.dealer.Cards,
-		DealerRevealed: 1,
+		DealerRevealed: m.dealerRevealed,
 		PlayerTotal:    m.player.Value(),
 		DealerTotal:    0, // concealed: hole card not revealed yet
 		Message:        m.message,

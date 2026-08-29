@@ -20,6 +20,7 @@ type TableState struct {
 	PlayerTotal    int
 	DealerTotal    int // 0 means conceal: render "?" instead of a number
 	Message        string
+	Banner         string // pre-styled outcome banner (see RenderOutcomeBanner), takes priority over Message
 	HelpText       string
 }
 
@@ -71,7 +72,10 @@ func RenderTable(m TableState) string {
 		playerHand,
 		TotalStyle.Render(playerTotal),
 	}
-	if m.Message != "" {
+	switch {
+	case m.Banner != "":
+		rows = append(rows, m.Banner)
+	case m.Message != "":
 		rows = append(rows, TitleStyle.Render(m.Message))
 	}
 	if m.HelpText != "" {
